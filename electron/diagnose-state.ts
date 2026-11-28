@@ -82,7 +82,8 @@ export function diagText(s: unknown, env = { home: os.homedir(), tmp: os.tmpdir(
     .replace(/\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, '<mac>')
     // IPv6, full (4+ groups, so clock times like 14:03:12 stay) or compressed (fe80::1).
     .replace(/\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\w:])/gi, '<ipv6>')
-    .replace(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g, (ip) => (showNet(ip) ? ip : '<ip>'))
+    // Same rule as the Suite template v1.2: not inside longer version numbers like 21.0.13.0.3.
+    .replace(/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)/g, (ip) => (showNet(ip) ? ip : '<ip>'))
     .replace(/\b[A-Za-z0-9_\-]{32,}\b/g, '<key>')
     // Folder and file names below these roots often carry customer or event names: keep only
     // the file type. Paths in error texts are usually quoted; an unquoted one runs to the line end.
@@ -130,6 +131,9 @@ function wallText(w: RendererDiag['walls'][number]): string {
   return `${WALL_KIND[w.kind]} ${w.live ? `live${w.w && w.h ? ` ${w.w}×${w.h}` : ''}` : 'ohne Bild'}`;
 }
 
+/** "NDI 6.3.2.0" → "NDI 6.3.2": four number parts would look like an IPv4 address to the IP filter. */
+const ndiVersion = (v?: string) => v?.replace(/(\d+\.\d+\.\d+)\.\d+\s*$/, '$1');
+
 /** Renderer reports count as current for this long. */
 export const RENDERER_STALE_MS = 30_000;
 
@@ -150,7 +154,7 @@ export function buildDiag(i: DiagInput) {
   summary['NDI'] = !i.ndi.started
     ? 'nicht benutzt seit Start'
     : i.ndi.ok
-      ? `Laufzeit ${i.ndi.version ?? 'da'}`
+      ? `Laufzeit ${ndiVersion(i.ndi.version) ?? 'da'}`
       : i.ndi.error === 'runtime-missing'
         ? 'Laufzeit nicht installiert'
         : `Fehler: ${diagText(i.ndi.error ?? 'unbekannt')}`;
@@ -170,7 +174,7 @@ export function buildDiag(i: DiagInput) {
       : { name: 'DMX-Empfang', ok: true, detail: `${[i.net.artnet && 'Art-Net', i.net.sacn && 'sACN'].filter(Boolean).join(' und ') || 'nichts'} empfangsbereit` },
   );
   checks.push({ name: 'DMX-Signal', ok: i.dmxSources.length > 0, detail: i.dmxSources.length ? `${i.dmxSources.length} Quelle(n) aktiv` : 'gerade keine DMX-Daten' });
-  if (i.ndi.started) checks.push({ name: 'NDI-Laufzeit', ok: !!i.ndi.ok, detail: i.ndi.ok ? (i.ndi.version ?? 'geladen') : i.ndi.error === 'runtime-missing' ? 'nicht installiert' : diagText(i.ndi.error ?? 'Fehler') });
+  if (i.ndi.started) checks.push({ name: 'NDI-Laufzeit', ok: !!i.ndi.ok, detail: i.ndi.ok ? (ndiVersion(i.ndi.version) ?? 'geladen') : i.ndi.error === 'runtime-missing' ? 'nicht installiert' : diagText(i.ndi.error ?? 'Fehler') });
   for (const [n, w] of (r?.walls ?? []).entries())
     if (w.kind === 'ndi' || w.kind === 'capture') checks.push({ name: `Videowand ${n + 1}`, ok: w.live, detail: wallText(w) });
   if (process.platform === 'darwin') checks.push({ name: 'Bildschirmaufnahme', ok: i.screenCapture === 'granted', detail: i.screenCapture === 'granted' ? 'erlaubt' : `macOS: ${i.screenCapture}` });

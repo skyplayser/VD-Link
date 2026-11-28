@@ -43,6 +43,10 @@ test('diagText: e-mail, MAC, IPv6, public IPv4, computer name and keys are hidde
   for (const kept of ['2.0.0.1', '192.168.1.20', '(VJ-Link)', '14:03:12']) assert.ok(out.includes(kept), `${kept} missing in ${out}`);
 });
 
+test('diagText: IPv4 not inside longer version numbers (Suite template v1.2)', () => {
+  assert.equal(diagText('Electron 21.0.13.0.3 and Chrome 140.0.7339.41 from 8.8.8.8', ENV), 'Electron 21.0.13.0.3 and Chrome 140.0.7339.41 from <ip>');
+});
+
 test('diagText: only the first line (no stacks), at most 300 characters', () => {
   const e = new Error('boom');
   assert.equal(diagText(e.stack, ENV), 'Error: boom');
@@ -102,7 +106,7 @@ test('buildDiag: useful summary and checks, no names, no public addresses', () =
   assert.equal(d.summary['Videowände'], '2: NDI live 1280×720, Testbild');
   assert.match(d.summary['DMX-Quellen']!, /Art-Net von 2\.0\.0\.1 → U1 \(44\/s\)/);
   assert.match(d.summary['DMX-Quellen']!, /sACN → U2/);
-  assert.equal(d.summary['NDI'], 'Laufzeit NDI 6.3.2.0');
+  assert.equal(d.summary['NDI'], 'Laufzeit NDI 6.3.2');
   assert.equal(d.summary['VR-Brillen'], 'Server an, 1 verbunden');
   const text = JSON.stringify(d);
   for (const secret of ['Mustermann', '84.12.3.4']) assert.ok(!text.includes(secret), secret);
@@ -153,6 +157,28 @@ test('writer: file on start, running:false after stop, at most 16 KB', async () 
   assert.ok(last.errors.length <= 20);
   assert.equal(last.summary['3D-Ansicht'], 'WebGPU, 60 fps');
   assert.ok(!fs.existsSync(file + '.tmp'));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('writer: without a Link-Suite folder nothing is created (Suite template v1.2)', async () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'vd-diag-'));
+  const dir = path.join(parent, 'Link-Suite');
+  const w = startDiagnose({ id: 'vd', app: 'VD-Link', version: '0.0.0-test', dir });
+  w.report(buildDiag(input()));
+  await sleep(1200);
+  w.stop();
+  assert.ok(!fs.existsSync(dir));
+  fs.rmSync(parent, { recursive: true, force: true });
+});
+
+test('writer: summary survives its filter (NDI version is no IP)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vd-diag-'));
+  const w = startDiagnose({ id: 'vd', app: 'VD-Link', version: '0.0.0-test', dir });
+  w.report(buildDiag(input()));
+  w.stop();
+  const d = JSON.parse(fs.readFileSync(path.join(dir, 'diagnose', 'vd.json'), 'utf8'));
+  assert.equal(d.summary['NDI'], 'Laufzeit NDI 6.3.2');
+  assert.match(d.summary['DMX-Quellen'], /Art-Net von 2\.0\.0\.1/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
