@@ -23,7 +23,8 @@
   <a href="https://github.com/skyplayser/Link-Suite/releases/latest/download/Link-Suite-macos-arm64.dmg"><img alt="Link-Suite für Mac mit Apple-Chip laden" src="https://img.shields.io/badge/Mac%20·%20Apple--Chip-Download-FF5C93?style=for-the-badge&logo=apple&logoColor=white&labelColor=151821"></a>
   <a href="https://github.com/skyplayser/Link-Suite/releases/latest/download/Link-Suite-macos-intel.dmg"><img alt="Link-Suite für Mac mit Intel laden" src="https://img.shields.io/badge/Mac%20·%20Intel-Download-FF5C93?style=for-the-badge&logo=apple&logoColor=white&labelColor=151821"></a>
   <a href="https://github.com/skyplayser/Link-Suite/releases/latest/download/Link-Suite-windows.exe"><img alt="Link-Suite für Windows laden" src="https://img.shields.io/badge/Windows%2010%20·%2011-Download-FF5C93?style=for-the-badge&logo=windows&logoColor=white&labelColor=151821"></a>
-  <br><sub>VD-Link wird über den Launcher <a href="https://skyplayser.github.io/Link-Suite/">Link-Suite</a> installiert und aktualisiert – zusammen mit LJ-Link, VJ-Link und den anderen Programmen der Suite.</sub>
+  <br><sub><a href="https://link-suite.de/vd-link/"><b>Website: link-suite.de/vd-link</b></a> · <a href="https://link-suite.de/vd-link/wiki/">Wiki</a></sub>
+  <br><sub>VD-Link wird über den Launcher <a href="https://link-suite.de/launcher/">Link-Suite</a> installiert und aktualisiert – zusammen mit LJ-Link, VJ-Link und den anderen Programmen der Suite.</sub>
 </p>
 
 <p align="center">
@@ -75,7 +76,7 @@ Der **Location-Builder** baut Clubs und Festivals nach: Wände, Podeste, runde B
 <td valign="top">
 
 ### 📺 Videowände mit VJ-Link
-Jede Wand kann ein **virtueller Monitor** sein: [VJ-Link](https://skyplayser.github.io/VJ-LINK/) gibt im Vollbild darauf aus, VD-Link zeigt das Bild auf der Wand (macOS). Oder die Wand zeigt einen **NDI®-Stream**¹ aus dem Netzwerk (macOS und Windows, [Anleitung](docs/NDI.md)). Mehrere Wände teilen sich einen HDMI-Ausgang – wie echte LED-Prozessoren.
+Jede Wand kann ein **virtueller Monitor** sein: [VJ-Link](https://link-suite.de/vj-link/) gibt im Vollbild darauf aus, VD-Link zeigt das Bild auf der Wand (macOS). Oder die Wand zeigt einen **NDI®-Stream**¹ aus dem Netzwerk (macOS und Windows, [Anleitung](docs/NDI.md)). Mehrere Wände teilen sich einen HDMI-Ausgang – wie echte LED-Prozessoren.
 
 </td>
 </tr>
@@ -118,7 +119,7 @@ Drei fertige Szenarien – **Club**, **Großraumdisko** und **Festival mit Tag/N
 
 ## 🚀 In drei Schritten zur Show
 
-1. **Installieren** – den Launcher [Link-Suite](https://skyplayser.github.io/Link-Suite/) laden und dort VD-Link installieren. Ohne Pult läuft sofort eine Demo-Show.
+1. **Installieren** – den Launcher [Link-Suite](https://link-suite.de/launcher/) laden und dort VD-Link installieren. Ohne Pult läuft sofort eine Demo-Show.
 2. **Patchen** – im Pult die Geräte so patchen, wie VD-Link sie unter **PATCH** zeigt (oder die CSV-Liste importieren).
 3. **Senden** – Art-Net oder sACN an die IP-Adresse von VD-Link (steht auf dem Startbildschirm und unter **VERBINDEN**). Pult auf demselben Rechner: sACN oder Art-Net-Unicast an `127.0.0.1`.
 
@@ -150,7 +151,7 @@ Location, auf Wunsch live mitverfolgt. In VD-Link: oben rechts **VR**. Anleitung
   <img src="docs/screenshots/intro.gif" alt="Startanimation: alle Programme der Link-Suite fächern auf, VD-Link landet auf seinem Startbildschirm" width="760">
 </p>
 
-VD-Link gehört zur **[Link-Suite](https://skyplayser.github.io/Link-Suite/)** – Programme für Licht, Video und Show, die zusammenpassen: [LJ-Link](https://github.com/skyplayser/LJ-Link) bringt Takt und Tempo an die Pulte, [VJ-Link](https://skyplayser.github.io/VJ-LINK/) spielt die Visuals, VD-Link zeigt, wie alles zusammen aussieht. Der Launcher Link-Suite installiert und aktualisiert alle mit einem Klick.
+VD-Link gehört zur **[Link-Suite](https://link-suite.de/launcher/)** – Programme für Licht, Video und Show, die zusammenpassen: [LJ-Link](https://github.com/skyplayser/LJ-Link) bringt Takt und Tempo an die Pulte, [VJ-Link](https://link-suite.de/vj-link/) spielt die Visuals, VD-Link zeigt, wie alles zusammen aussieht. Der Launcher Link-Suite installiert und aktualisiert alle mit einem Klick.
 
 ## 🗺️ Als Nächstes
 
