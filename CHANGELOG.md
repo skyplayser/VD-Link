@@ -1,5 +1,9 @@
 # Änderungen
 
+## Nächste Version
+
+- **Diagnose für den KI-Hilfe-Assistenten der Link-Suite (Suite-Diagnose v1):** VD-Link hält eine kleine Datei `diagnose/vd.json` im Datenordner der Link-Suite aktuell (macOS `~/Library/Application Support/Link-Suite/`, Windows `%APPDATA%\Link-Suite\`). Darin stehen nur Zustand und Prüfungen: 3D-Ansicht und fps, Zahl der Geräte und Universen, Art der Videowand-Quellen, DMX-Eingang, NDI-Laufzeit, VR-Server, die letzten Fehler. Nicht enthalten sind Projekt-, Datei- und Quellnamen, Rechnername, VR-Code, Pfade unter dem Benutzerordner und öffentliche IP-Adressen. Kein Port, kein Netzwerkdienst: Nur der Launcher liest die Datei, und er schickt sie nur mit, wenn man im Hilfe-Assistenten „Diagnose mitschicken“ ankreuzt (ab Werk aus). Ist der Ordner nicht beschreibbar, läuft VD-Link ohne weiter
+
 ## 0.4.0
 
 - **NDI®-Streams auf den Videowänden:** Unter VIDEOWÄNDE stehen NDI-Quellen aus dem Netzwerk in der Auswahl „Quelle“ (z. B. VJ-Link, Resolume, OBS). Unverzerrt, bei geteilten Ausgängen mit Pixel-Ausschnitt je Fläche, Raumlicht aus dem Bild, wahlweise NDI-Vorschauqualität. Nutzt die vom Nutzer installierte NDI-Laufzeit (NDI Tools), VD-Link liefert keine NDI-Dateien mit. Fehlt sie, zeigt VD-Link einen Download-Knopf. Anleitung und Lizenzbedingungen: `docs/NDI.md`. NDI® ist eine eingetragene Marke der Vizrt NDI AB

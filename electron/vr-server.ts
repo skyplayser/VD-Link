@@ -735,4 +735,11 @@ export function registerVr(getWin: () => BrowserWindow | null) {
   ipcMain.handle('vr:scans', () => server.listScans());
   ipcMain.handle('vr:readScan', (_e, id: unknown) => (typeof id === 'string' ? server.readScan(id) : null));
   app.on('will-quit', () => server.stop());
+  // For the diagnosis: on/off, headset count, error – never the access code or addresses.
+  return {
+    diag: () => {
+      const i = server.info();
+      return { running: i.running, clients: i.clients, ...(i.error ? { error: i.error } : {}) };
+    },
+  };
 }

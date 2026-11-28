@@ -211,6 +211,7 @@ async function ensureViz() {
   viz.debug = { nosurf: params.get('nosurf') === '1', nobeams: params.get('nobeams') === '1' };
   if (params.get('t')) viz.setTimeOffset(Number(params.get('t')));
   viz.onSecond = (fps, tt) => {
+    lastFps = { fps, at: performance.now() };
     renderStatus(fps, tt);
     void start.tick();
     if (params.get('perflog') === '1' || Math.floor(tt) % 4 === 0) log(`perf fps=${fps} beams=${viz!.beamCount} fixtures=${viz!.rig?.fixtures.length} backend=${viz!.backend} tab=${currentTab}`);
@@ -218,6 +219,27 @@ async function ensureViz() {
   log(`viz started backend=${viz.backend}`);
   return viz;
 }
+
+// Suite-Diagnose: every 10 s a few numbers for diagnose/vd.json (Link-Suite help assistant).
+// No names of projects, sources or screens – the main process checks every field again.
+let lastFps = { fps: 0, at: 0 };
+function sendDiag() {
+  if (!window.vd?.diagState) return;
+  const live = performance.now() - lastFps.at < 3000;
+  window.vd.diagState({
+    backend: viz?.backend ?? '',
+    fps: live ? lastFps.fps : 0,
+    fixtures: viz?.rig?.fixtures.length ?? 0,
+    types: viz?.rig?.types.length ?? 0,
+    universes: viz?.rig?.universes ?? 0,
+    walls: (viz?.walls ?? []).map((w) => {
+      const [width, height] = w.sourceSize;
+      return { kind: w.source.kind, live: w.source.kind !== 'test' && w.mirrorState === 'live', w: width, h: height };
+    }),
+  });
+}
+setInterval(sendDiag, 10_000);
+setTimeout(sendDiag, 2000);
 
 async function reload() {
   if (!project) return;

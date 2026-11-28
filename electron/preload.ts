@@ -101,6 +101,8 @@ const api = {
   ndiOpen: (key: string, src: NdiSource, low: boolean) => ipcRenderer.invoke('ndi:open', key, src.name, src.url, low),
   ndiClose: (key: string) => ipcRenderer.invoke('ndi:close', key),
   ndiLink: (which: 'home' | 'runtime') => ipcRenderer.invoke('ndi:link', which),
+  /** Suite-Diagnose: numbers and fixed words only, the main process checks every field. */
+  diagState: (s: unknown) => ipcRenderer.send('diag:state', s),
   // VR-Brille: viewer server for headsets on the network.
   vrInfo: () => ipcRenderer.invoke('vr:info') as Promise<VrInfo>,
   vrEnable: (on: boolean) => ipcRenderer.invoke('vr:enable', on) as Promise<VrInfo>,

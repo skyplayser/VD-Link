@@ -13,7 +13,8 @@ import { SacnReceiver } from './dmx/sacn.ts';
 import { DmxMerger } from './dmx/merger.ts';
 import { buildMenu } from './menu.ts';
 import { detectLauncher, type LauncherInfo } from './suite/launcher-detect.ts';
-import { registerNdi, stopNdi } from './ndi/ndi.ts';
+import { ndiDiag, onNdiExit, registerNdi, stopNdi } from './ndi/ndi.ts';
+import { startVdDiagnose } from './diagnose.ts';
 import { registerVr } from './vr-server.ts';
 import { clearRecent, kindOf, listRecent, listUserFixtures, openDialog, openFileDialog, readFile, readProject, removeUserFixture, saveFile, saveProject, storeUserFixture, type FileKind } from './projects.ts';
 
@@ -47,6 +48,8 @@ if (process.env.VD_UNCAPPED) {
 }
 
 let win: BrowserWindow | null = null;
+/** Suite-Diagnose (diagnose/vd.json for the Link-Suite help assistant), from app start on. */
+let diag: ReturnType<typeof startVdDiagnose> | null = null;
 const patternWins = new Map<string, BrowserWindow>();
 
 // ------------------------------------------------------------------ DMX input
@@ -56,6 +59,7 @@ const errors: string[] = [];
 const onError = (e: Error) => {
   const msg = `${e.name}: ${e.message}`;
   if (!errors.includes(msg)) errors.push(msg);
+  diag?.error('DMX', msg);
   console.error('[dmx]', msg);
 };
 // Consoles that sent ArtPoll recently (address → last seen).
@@ -386,6 +390,7 @@ function createWindow() {
     const m = (e as unknown as { message: string }).message;
     const lvl = (e as unknown as { level: string }).level;
     if (m.startsWith('[vd]') || lvl === 'error') console.log(lvl === 'error' ? '[renderer error] ' + m : m);
+    if (lvl === 'error') diag?.error('Fenster', m);
   });
 
   // Automated screenshot for CI / development: VD_SCREENSHOT=out.png VD_SCREENSHOT_DELAY=ms
@@ -454,7 +459,7 @@ app.setAboutPanelOptions({
 });
 
 registerNdi();
-registerVr(() => win);
+const vr = registerVr(() => win);
 
 // Intel build on a Mac with Apple chip (Rosetta): V8 runs translated there, the first frames
 // alone take about a minute. Point to the Apple-chip build – once per start, until switched off.
@@ -506,6 +511,18 @@ app.whenReady().then(() => {
     /* read-only profile: no crash detection */
   }
   startDmx();
+  diag = startVdDiagnose(() => ({
+    net: netCfg,
+    dmxSources: merger.info(),
+    dmxErrors: errors,
+    ndi: ndiDiag(),
+    vr: vr.diag(),
+    virtualDisplays: virtualDisplays.size,
+    displays: screen.getAllDisplays().length,
+    screenCapture: process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') : 'granted',
+    rosetta: process.platform === 'darwin' && app.runningUnderARM64Translation,
+  }));
+  onNdiExit((code) => diag?.error('NDI', `Empfangsprozess beendet (Code ${code})`));
   buildMenu(() => win);
   createWindow();
   void rosettaHint();
@@ -513,7 +530,12 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+app.on('render-process-gone', (_e, _wc, d) => diag?.error('Fenster', `Renderer beendet: ${d.reason} (Code ${d.exitCode})`));
+app.on('child-process-gone', (_e, d) => {
+  if (d.reason !== 'clean-exit') diag?.error('Prozess', `${d.type}${d.serviceName ? ` (${d.serviceName})` : ''} beendet: ${d.reason} (Code ${d.exitCode})`);
+});
 app.on('will-quit', () => {
+  diag?.stop();
   stopNdi();
   try {
     unlinkSync(runningLock());

@@ -11,6 +11,11 @@ import { NDI_HOME_URL, NDI_RUNTIME_URL } from './ndi-lib.ts';
 let child: UtilityProcess | null = null;
 let nextId = 1;
 const pending = new Map<number, (v: unknown) => void>();
+/** For the diagnosis (diagnose-state.ts): only what is known anyway – NDI is never started for it. */
+let lastStatus: { ok: boolean; version?: string; error?: string } | null = null;
+let onExit: ((code: number) => void) | null = null;
+export const ndiDiag = () => ({ started: lastStatus !== null || child !== null, ...(lastStatus ?? {}) });
+export const onNdiExit = (fn: (code: number) => void) => (onExit = fn);
 
 function worker(): UtilityProcess {
   if (child) return child;
@@ -21,7 +26,10 @@ function worker(): UtilityProcess {
     pending.delete(m.id);
   });
   c.on('exit', (code) => {
-    if (code) console.warn('[vd] NDI process ended', code);
+    if (code) {
+      console.warn('[vd] NDI process ended', code);
+      onExit?.(code);
+    }
     child = null;
     for (const r of pending.values()) r(null);
     pending.clear();
@@ -44,6 +52,7 @@ function ask<T>(t: string, timeoutMs = 5000): Promise<T | null> {
 export function registerNdi() {
   ipcMain.handle('ndi:status', async () => {
     const s = await ask<{ ok: boolean; version?: string; error?: string }>('status');
+    lastStatus = s ? { ok: s.ok, version: s.version, error: s.error } : { ok: false, error: 'process' };
     return { ...(s ?? { ok: false, error: 'process' }), runtimeUrl: NDI_RUNTIME_URL, homeUrl: NDI_HOME_URL };
   });
   ipcMain.handle('ndi:sources', async () => (await ask<{ name: string; url: string }[]>('sources')) ?? []);
