@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.1
+
+- **Lampen an duplizierten Traversen:** Wer eine Traverse zweimal duplizierte, bekam zwei Traversen mit demselben Namen („Truss 1 +“). „Lampen verteilen“ auf der einen nahm dann die Lampen der anderen mit ab. Lampen hängen jetzt über eine feste Kennung an ihrer Traverse; Duplizieren, neue Traversen und Umbenennen ergeben immer eindeutige Namen. Ältere Projekte werden beim Öffnen repariert: Lampen gleichnamiger Traversen kommen an die nächstgelegene Traverse, doppelte Namen bekommen eine Nummer
+
 ## 0.5.0
 
 - **Diagnose für den KI-Hilfe-Assistenten der Link-Suite (Suite-Diagnose v1):** VD-Link hält eine kleine Datei `diagnose/vd.json` im Datenordner der Link-Suite aktuell (macOS `~/Library/Application Support/Link-Suite/`, Windows `%APPDATA%\Link-Suite\`). Darin stehen nur Zustand und Prüfungen: 3D-Ansicht und fps, Zahl der Geräte und Universen, Art der Videowand-Quellen, DMX-Eingang, NDI-Laufzeit, VR-Server, die letzten Fehler. Nicht enthalten sind Projekt-, Datei- und Quellnamen, Rechnername, VR-Code, Pfade unter dem Benutzerordner und öffentliche IP-Adressen. Kein Port, kein Netzwerkdienst: Nur der Launcher liest die Datei, und er schickt sie nur mit, wenn man im Hilfe-Assistenten „Diagnose mitschicken“ ankreuzt (ab Werk aus). Ist der Ordner nicht beschreibbar, läuft VD-Link ohne weiter

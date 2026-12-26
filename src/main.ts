@@ -752,6 +752,43 @@ if (params.get('preview') === '1' && params.get('builder')) locBuilder.previewNo
       if (params.get('lbfocus') === '1') setTimeout(() => (locBuilder as unknown as { focusSelected(): void }).focusSelected(), 1500);
     }, 2500);
   if (params.get('gallery') === '1') setTimeout(() => openGallery(ctx, () => {}), 1500);
+  // Test run (support case 12/2026, lamps on duplicated trusses). Opens with locfile=…:
+  // lbtrusstest=<truss name>  duplicate it twice, spread lamps on original and both copies,
+  //   rename one copy (via the name field), delete the other, save to the file, open it again;
+  // lbtrusstest=1 on an old file  only counts lamps per truss after opening. Logs "[vd] lbtruss: …".
+  if (params.get('lbtrusstest'))
+    setTimeout(async () => {
+      type B = { loc: LocationData; filePath: string | null; props: HTMLElement; deps: { pickFixture: () => Promise<unknown> }; duplicate(id: string): void; spreadLamps(t: unknown, n: number): Promise<void>; select(id: string | null): void; remove(id: string): void; save(saveAs: boolean): Promise<void> };
+      const b = locBuilder as unknown as B;
+      const lamps = (l: LocationData) => l.objects.filter((o) => o.type === 'fixture');
+      const perTruss = (l: LocationData) => l.objects.filter((o) => o.type === 'truss').map((t) => `${t.name}=${lamps(l).filter((f) => f.on === t.id).length}`).join(', ');
+      const log = (step: string) => console.log(`[vd] lbtruss ${step}: lamps=${lamps(b.loc).length} free=${lamps(b.loc).filter((f) => !f.on).length} | ${perTruss(b.loc)}`);
+      log('opened');
+      const name = params.get('lbtrusstest')!;
+      const src = b.loc.objects.find((o) => o.type === 'truss' && o.name === name);
+      if (!src) return;
+      const def = await library.fetchDef(VD_GENERIC_MH.id);
+      b.deps = { ...b.deps, pickFixture: async () => ({ def, mode: 0 }) };
+      b.duplicate(src.id);
+      const c1 = b.loc.objects[b.loc.objects.length - 1]!;
+      b.duplicate(src.id);
+      const c2 = b.loc.objects[b.loc.objects.length - 1]!;
+      await b.spreadLamps(src, 3);
+      await b.spreadLamps(c1, 4);
+      await b.spreadLamps(c2, 5);
+      log('1 spread on original + 2 copies');
+      b.select(c1.id);
+      const field = b.props.querySelector('input')!;
+      field.value = 'Front';
+      field.dispatchEvent(new Event('change'));
+      b.remove(c2.id);
+      log('2 renamed copy 1, deleted copy 2');
+      const before = perTruss(b.loc);
+      await b.save(false);
+      const f = await window.vd.fileOpenPath(b.filePath!);
+      const back = normalizeLocation(f.data);
+      console.log(`[vd] lbtruss 3 saved+reopened: same=${perTruss(back) === before} | ${perTruss(back)}`);
+    }, 2500);
 }
 if (params.get('fixbuilder') === '1') fixBuilder.open(await library.fetchDef(params.get('fixture') ?? VD_GENERIC_MH.id));
 if (params.get('dialog') === 'new') void command('new');

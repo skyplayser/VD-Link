@@ -1,6 +1,6 @@
 {
   "name": "vd-link",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "productName": "VD-Link",
   "description": "VD-Link (Virtual-Demo Link): 3D-Lichtvisualisierer für Art-Net und sACN – Schwesterprojekt von VJ-Link und LJ-Link.",
   "license": "EPL-2.0",
@@ -29,7 +29,7 @@
     "build:native": "sh native/macos/build.sh",
     "start": "npm run build && electron .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test --experimental-strip-types \"electron/**/*.test.ts\"",
+    "test": "node --test --experimental-strip-types \"electron/**/*.test.ts\" \"src/**/*.test.ts\"",
     "check": "npm run typecheck && npm test && npm run build",
     "fixtures": "sh tools/fetch-fixture-sources.sh && npm run import-fixtures && npm run vd-fixtures",
     "vd-fixtures": "esbuild tools/build-vd-fixtures.ts --bundle --platform=node --format=esm --outfile=.tmp-vd-fixtures.mjs --log-level=warning && node .tmp-vd-fixtures.mjs && rm .tmp-vd-fixtures.mjs",

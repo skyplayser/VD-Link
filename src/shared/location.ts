@@ -75,8 +75,10 @@ export interface LocObject {
   fixture?: LocFixture;
   /** Crowd: people per square metre. */
   density?: number;
-  /** Optional group name (patch list). */
+  /** Optional group name (patch list). For a lamp on a truss: the truss name, kept in step by linkTrussLamps. */
   group?: string;
+  /** Hanging lamp: id of the truss it hangs on. Older files only have `group` = truss name. */
+  on?: string;
   /**
    * Round shapes. 'arc': part of an ellipse (size x / z = diameters) – filled
    * (thickness 0, e.g. a D-shaped stage with angle 180°) or a ring band (riser, curved
@@ -138,9 +140,90 @@ export function normalizeLocation(raw: unknown): LocationData {
     format: 'vd-link-location',
     version: 1,
     room: { ...base.room, ...r.room },
-    objects: Array.isArray(r.objects) ? r.objects.map((o) => ({ ...o, rot: o.rot ?? [0, 0, 0], size: o.size ?? [1, 1, 1] })) : [],
+    objects: Array.isArray(r.objects) ? linked(r.objects.map((o) => ({ ...o, rot: o.rot ?? [0, 0, 0], size: o.size ?? [1, 1, 1] }))) : [],
   };
 }
+
+const linked = (objects: LocObject[]) => (linkTrussLamps(objects), objects);
+
+/** `base`, or `base 2`, `base 3` … – a name no other object has. */
+export function uniqueName(objects: LocObject[], base: string, except?: LocObject): string {
+  const taken = new Set(objects.filter((o) => o !== except).map((o) => o.name));
+  if (!taken.has(base)) return base;
+  let k = 2;
+  while (taken.has(`${base} ${k}`)) k++;
+  return `${base} ${k}`;
+}
+
+/** Distance in metres from a point to a truss line (straight or arc). */
+export function trussDistance(t: LocObject, p: V3): number {
+  const line: V3[] = t.arc ? spreadPoints(t, 48) : [-1, 1].map((s) => add3(t.pos, rotateXYZ([(s * t.size[0]) / 2, 0, 0], t.rot)));
+  if (t.arc && t.arc.angle >= 360) line.push(line[0]!);
+  let best = Infinity;
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i]!;
+    const b = line[i + 1]!;
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const len2 = ab[0]! ** 2 + ab[1]! ** 2 + ab[2]! ** 2 || 1;
+    const k = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0]! + (p[1] - a[1]) * ab[1]! + (p[2] - a[2]) * ab[2]!) / len2));
+    best = Math.min(best, Math.hypot(p[0] - a[0] - k * ab[0]!, p[1] - a[1] - k * ab[1]!, p[2] - a[2] - k * ab[2]!));
+  }
+  return best;
+}
+
+/**
+ * Lamps hang on trusses by the truss id (`on`). Older files (and copies made before the fix)
+ * linked them only by name, so two trusses with the same name shared their lamps: spreading
+ * lamps on one removed those on the other. This repairs a location in place:
+ * 1. object ids unique,
+ * 2. every hanging lamp without a valid `on` gets the truss with its group name – the nearest
+ *    one when several share the name,
+ * 3. truss names unique (later duplicates get " 2", " 3" …),
+ * 4. the lamp's group follows the name of its truss (also after renaming).
+ * Returns true when something changed.
+ */
+export function linkTrussLamps(objects: LocObject[]): boolean {
+  let changed = false;
+  const ids = new Set<string>();
+  for (const o of objects) {
+    if (!o.id || ids.has(o.id)) {
+      o.id = newId();
+      changed = true;
+    }
+    ids.add(o.id);
+  }
+  const trusses = objects.filter((o) => o.type === 'truss');
+  const byId = new Map(trusses.map((t) => [t.id, t]));
+  for (const f of objects) {
+    if (f.type !== 'fixture') continue;
+    if (f.on && byId.has(f.on)) continue;
+    const cands = f.fixture?.mount === 'hang' ? trusses.filter((t) => t.name === f.group) : [];
+    const pick = cands.reduce<LocObject | undefined>((b, t) => (!b || trussDistance(t, f.pos) < trussDistance(b, f.pos) ? t : b), undefined);
+    if (pick) f.on = pick.id;
+    else if (f.on) delete f.on;
+    else continue;
+    changed = true;
+  }
+  const seen = new Set<string>();
+  for (const t of trusses) {
+    if (seen.has(t.name)) {
+      t.name = uniqueName(objects, t.name, t);
+      changed = true;
+    }
+    seen.add(t.name);
+  }
+  for (const f of objects) {
+    const t = f.type === 'fixture' && f.on ? byId.get(f.on) : undefined;
+    if (t && f.group !== t.name) {
+      f.group = t.name;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/** Lamps hanging on this truss. */
+export const lampsOn = (objects: LocObject[], t: LocObject) => objects.filter((o) => o.type === 'fixture' && o.on === t.id);
 
 /** Converts a location into the Scenario the 3D view and rig builder use. */
 export function locationToScenario(loc: LocationData): Scenario {

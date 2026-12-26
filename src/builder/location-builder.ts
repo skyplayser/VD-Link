@@ -8,7 +8,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { buildObjectMesh, MAT_PRESETS, placeObject, plainMaterials } from '../render/objects.ts';
 import { fixtureModelObject } from '../render/fixture.ts';
 import type { FixtureDef } from '../shared/fixture-types.ts';
-import { arrangeOutput, newId, normalizeLocation, rotateXYZ, spreadPoints, wallPixels, type ArrangeMode, type LocationData, type LocObject, type MatPreset, type ObjType, type V3 } from '../shared/location.ts';
+import { arrangeOutput, lampsOn, linkTrussLamps, newId, normalizeLocation, rotateXYZ, spreadPoints, uniqueName, wallPixels, type ArrangeMode, type LocationData, type LocObject, type MatPreset, type ObjType, type V3 } from '../shared/location.ts';
 import { el, icon } from '../ui/dom.ts';
 import { getLang } from '../ui/i18n.ts';
 
@@ -532,8 +532,9 @@ export class LocationBuilder {
     this.snapshot();
     const p = this.spawnPoint();
     const n = this.loc.objects.filter((o) => o.type === 'truss').length + 1;
-    const group = `Truss ${n}`;
-    this.loc.objects.push({ id: newId(), type: 'truss', name: group, pos: [p[0], height, p[2]], rot: [0, 0, 0], size: [len, 0.3, 0.3], material: 'metal' });
+    const group = uniqueName(this.loc.objects, `Truss ${n}`);
+    const trussId = newId();
+    this.loc.objects.push({ id: trussId, type: 'truss', name: group, pos: [p[0], height, p[2]], rot: [0, 0, 0], size: [len, 0.3, 0.3], material: 'metal' });
     for (let i = 0; i < count; i++) {
       const x = p[0] - len / 2 + 0.6 + (count > 1 ? ((len - 1.2) * i) / (count - 1) : (len - 1.2) / 2);
       this.loc.objects.push({
@@ -541,6 +542,7 @@ export class LocationBuilder {
         type: 'fixture',
         name: `${group} · ${i + 1}`,
         group,
+        on: trussId,
         pos: [Math.round(x * 100) / 100, height, p[2]],
         rot: [0, 0, 0],
         size: [0.4, 0.5, 0.4],
@@ -559,14 +561,18 @@ export class LocationBuilder {
     const def = pick.def;
     this.addType(def, pick.mode);
     this.snapshot();
+    // Only this truss's own lamps (by id) – another truss with the same name keeps its lamps.
+    linkTrussLamps(this.loc.objects);
     const group = t.name;
-    this.loc.objects = this.loc.objects.filter((o) => !(o.type === 'fixture' && o.group === group));
+    const old = new Set(lampsOn(this.loc.objects, t));
+    this.loc.objects = this.loc.objects.filter((o) => !old.has(o));
     for (const [i, p] of spreadPoints(t, count).entries())
       this.loc.objects.push({
         id: newId(),
         type: 'fixture',
         name: `${group} · ${i + 1}`,
         group,
+        on: t.id,
         pos: p.map((v) => Math.round(v * 100) / 100) as V3,
         rot: [0, 0, 0],
         size: [0.4, 0.5, 0.4],
@@ -675,6 +681,7 @@ export class LocationBuilder {
     let pos: V3 | null = null;
     let mount: 'hang' | 'floor' = 'floor';
     let group: string | undefined;
+    let on: string | undefined;
     if (at && this.renderer) {
       const rect = this.renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(((at.x - rect.left) / rect.width) * 2 - 1, -((at.y - rect.top) / rect.height) * 2 + 1);
@@ -702,6 +709,7 @@ export class LocationBuilder {
       if (best) {
         mount = 'hang';
         group = best.lo.name;
+        on = best.lo.id;
         pos = [best.p.x, best.lo.pos[1], best.p.z];
       }
       for (const h of pos ? [] : ray.intersectObjects(this.world.children, true)) {
@@ -712,6 +720,7 @@ export class LocationBuilder {
         if (lo.type === 'truss') {
           mount = 'hang';
           group = lo.name;
+          on = lo.id;
           const p = h.point.clone();
           if (!lo.arc) {
             // Snap onto the truss axis (local x).
@@ -746,6 +755,7 @@ export class LocationBuilder {
       type: 'fixture',
       name: `${def?.model ?? tr('Lampe', 'Lamp')} · ${n}`,
       group,
+      ...(on ? { on } : {}),
       pos: pos.map((v) => Math.round(v * 100) / 100) as V3,
       rot: [0, 0, 0],
       size: [0.4, 0.5, 0.4],
@@ -762,6 +772,7 @@ export class LocationBuilder {
   private remove(id: string) {
     this.snapshot();
     this.loc.objects = this.loc.objects.filter((o) => o.id !== id);
+    linkTrussLamps(this.loc.objects);
     this.rearrange();
     const m = this.meshes.get(id);
     if (m) this.world.remove(m);
@@ -773,7 +784,8 @@ export class LocationBuilder {
     const src = this.loc.objects.find((o) => o.id === id);
     if (!src) return;
     this.snapshot();
-    const o: LocObject = { ...structuredClone(src), id: newId(), name: src.name + ' +', pos: [src.pos[0] + 1, src.pos[1], src.pos[2] + 1] };
+    // Unique name: a truss copied twice used to give two "Truss 1 +" that shared their lamps.
+    const o: LocObject = { ...structuredClone(src), id: newId(), name: uniqueName(this.loc.objects, src.name + ' +'), pos: [src.pos[0] + 1, src.pos[1], src.pos[2] + 1] };
     this.loc.objects.push(o);
     if (o.output) this.rearrange();
     this.rebuildOne(o);
@@ -854,7 +866,12 @@ export class LocationBuilder {
     };
     const name = el('input');
     name.value = o.name;
-    name.onchange = () => commit(() => (o.name = name.value), false);
+    name.onchange = () =>
+      commit(() => {
+        // Truss names stay unique; its lamps follow the new name in the patch list.
+        o.name = o.type === 'truss' ? uniqueName(this.loc.objects, name.value.trim() || o.name, o) : name.value;
+        if (o.type === 'truss') linkTrussLamps(this.loc.objects);
+      }, false);
     p.append(el('h2', '', tr('Eigenschaften', 'Properties')), name);
     p.append(vec(tr('Position (m)', 'Position (m)'), o.pos));
     p.append(vec(tr('Drehung (°)', 'Rotation (°)'), o.rot, ['X', 'Y', 'Z'], 15));
@@ -995,7 +1012,14 @@ export class LocationBuilder {
       const grp = el('input');
       grp.value = o.group ?? '';
       grp.placeholder = tr('Gruppe (z. B. Truss 1)', 'Group (e.g. truss 1)');
-      grp.onchange = () => commit(() => (o.group = grp.value), false);
+      grp.onchange = () =>
+        commit(() => {
+          // Naming a truss here hangs the lamp on it; any other text is just a patch group.
+          o.group = grp.value;
+          const t = this.loc.objects.find((x) => x.type === 'truss' && x.name === grp.value);
+          if (t) o.on = t.id;
+          else delete o.on;
+        }, false);
       const patch = el('div', 'lb-row');
       const uni = el('input');
       uni.type = 'number';
